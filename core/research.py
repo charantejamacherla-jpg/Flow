@@ -23,7 +23,7 @@ LOCAL_APP_DATA = Path(
     __import__("os").environ.get("LOCALAPPDATA", str(Path.home()))
 )
 
-RESEARCH_PROFILE = LOCAL_APP_DATA / "Skydive" / "ResearchChrome"
+RESEARCH_PROFILE = LOCAL_APP_DATA / "Flow" / "ResearchChrome"
 
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "

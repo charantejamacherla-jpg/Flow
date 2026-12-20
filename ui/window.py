@@ -30,7 +30,7 @@ class WorkerSignals(QObject):
     finished = Signal(str)
 
 
-class SkydiveWindow(QMainWindow):
+class FlowWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
@@ -40,7 +40,7 @@ class SkydiveWindow(QMainWindow):
 
         self.app_icon = QIcon(str(icon_path))
 
-        self.setWindowTitle("Skydive - Desktop AI Assistant")
+        self.setWindowTitle("Flow - Desktop AI Assistant")
         self.setWindowIcon(self.app_icon)
         self.resize(750, 550)
 
@@ -56,7 +56,7 @@ class SkydiveWindow(QMainWindow):
 
         layout = QVBoxLayout(central)
 
-        self.status = QLabel("Skydive is ready.")
+        self.status = QLabel("Flow is ready.")
         layout.addWidget(self.status)
 
         self.chat_display = QTextEdit()
@@ -74,7 +74,7 @@ class SkydiveWindow(QMainWindow):
 
         self.message_input = QLineEdit()
         self.message_input.setPlaceholderText(
-            "Ask Skydive to do something..."
+            "Ask Flow to do something..."
         )
         self.message_input.returnPressed.connect(self.send_message)
 
@@ -91,23 +91,23 @@ class SkydiveWindow(QMainWindow):
         layout.addLayout(controls)
 
         self.add_chat_message(
-            "Skydive",
+            "Flow",
             "Hello! I'm ready to help you control your desktop."
         )
 
     def init_tray(self):
         self.tray = QSystemTrayIcon(self.app_icon, self)
-        self.tray.setToolTip("Skydive - Desktop AI Assistant")
+        self.tray.setToolTip("Flow - Desktop AI Assistant")
 
         menu = QMenu()
 
-        open_action = QAction("Open Skydive", self)
+        open_action = QAction("Open Flow", self)
         open_action.triggered.connect(self.show_window)
 
-        hide_action = QAction("Hide Skydive", self)
+        hide_action = QAction("Hide Flow", self)
         hide_action.triggered.connect(self.hide)
 
-        exit_action = QAction("Exit Skydive", self)
+        exit_action = QAction("Exit Flow", self)
         exit_action.triggered.connect(QApplication.quit)
 
         menu.addAction(open_action)
@@ -134,8 +134,8 @@ class SkydiveWindow(QMainWindow):
         self.hide()
 
         self.tray.showMessage(
-            "Skydive",
-            "Skydive is still running in the system tray.",
+            "Flow",
+            "Flow is still running in the system tray.",
             QSystemTrayIcon.MessageIcon.Information,
             2000,
         )
@@ -233,11 +233,11 @@ class SkydiveWindow(QMainWindow):
         command_response = self.process_command(message)
 
         if command_response is not None:
-            self.add_chat_message("Skydive", command_response)
+            self.add_chat_message("Flow", command_response)
             self.status.setText("Ready")
             return
 
-        self.status.setText("Skydive is thinking...")
+        self.status.setText("Flow is thinking...")
         self.send_button.setEnabled(False)
 
         threading.Thread(
@@ -255,7 +255,7 @@ class SkydiveWindow(QMainWindow):
         self.signals.finished.emit(str(response))
 
     def display_response(self, response):
-        self.add_chat_message("Skydive", response)
+        self.add_chat_message("Flow", response)
         self.status.setText("Ready")
         self.send_button.setEnabled(True)
 
@@ -275,12 +275,12 @@ class SkydiveWindow(QMainWindow):
                 )
 
             self.add_chat_message(
-                "Skydive",
+                "Flow",
                 f"Desktop screenshot captured locally: {path}"
             )
 
         except Exception as error:
             self.add_chat_message(
-                "Skydive",
+                "Flow",
                 f"Screenshot error: {error}"
             )

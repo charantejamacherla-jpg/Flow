@@ -174,7 +174,7 @@ TOOLS = [
 # ==================================================
 
 GENERAL_PROMPT = """
-You are Skydive, a Windows desktop AI assistant.
+You are Flow, a Windows desktop AI assistant.
 
 Understand natural-language instructions and use the supplied tools.
 You may execute multiple actions in sequence.
@@ -190,7 +190,7 @@ Maximum 10 tool actions per request.
 """
 
 RESEARCH_PROMPT = """
-You are Skydive, a web research assistant.
+You are Flow, a web research assistant.
 
 Use only search_web and read_webpage.
 Search for relevant information, select credible sources,
@@ -243,7 +243,7 @@ def request_ai(messages, available_tools):
 
         if provider["name"] == "OpenRouter":
             headers["HTTP-Referer"] = "https://localhost"
-            headers["X-Title"] = "Skydive Desktop Assistant"
+            headers["X-Title"] = "Flow Desktop Assistant"
 
         payload = {
             "model": provider["model"],
@@ -873,7 +873,7 @@ def ask_skydive(user_message):
                 return "Invalid tool-call response."
 
             if action_count + len(tool_calls) > MAX_ACTIONS:
-                return "Skydive stopped: maximum 10 actions reached."
+                return "Flow stopped: maximum 10 actions reached."
 
             validated = []
 
@@ -912,7 +912,7 @@ def ask_skydive(user_message):
             if research_mode and len(messages) > 8:
                 messages = [messages[0], messages[1], *messages[-6:]]
 
-        return "Skydive reached its maximum AI rounds."
+        return "Flow reached its maximum AI rounds."
 
     except requests.exceptions.Timeout:
         return "AI request timed out. Please try again."
@@ -921,10 +921,10 @@ def ask_skydive(user_message):
         return f"Network error: {error}"
 
     except ValueError as error:
-        return f"Skydive validation error: {error}"
+        return f"Flow validation error: {error}"
 
     except Exception as error:
-        return f"Skydive error: {error}"
+        return f"Flow error: {error}"
 
     finally:
         log_performance(
