@@ -22,58 +22,71 @@ Flow is an experimental Windows desktop AI assistant built with Python and PySid
 - PySide6
 - Groq API
 - PyAutoGUI
-- Windows API (`pywin32`)
-- Vosk speech recognition
+- Windows API (pywin32)
+- Vosk
 - MSS and Pillow
 
-## Project Structure
+## Requirements
 
-```text
-Flow/
-├── core/
-│   ├── brain.py
-│   ├── desktop.py
-│   ├── research.py
-│   ├── screen.py
-│   ├── tools.py
-│   └── voice.py
-├── ui/
-│   └── window.py
-├── main.py
-├── skydive_icon.ico
-├── requirements.txt
-└── .gitignore
-```
+- Windows 10 or newer
+- Python 3.10 or newer
+- A Groq API key
 
-## Setup
+## Installation
 
-1. Install Python 3.10 or newer.
-2. Clone this repository.
-3. Install dependencies:
+Clone the repository:
 
 ```cmd
-pip install -r requirements.txt
+git clone https://github.com/charantejamacherla-jpg/Flow.git
+cd Flow
 ```
 
-4. Create a `.env` file in the project root and configure your API key:
+Create and activate a virtual environment:
+
+```cmd
+python -m venv .venv
+.venv\Scripts\activate
+```
+
+Install dependencies:
+
+```cmd
+python -m pip install -r requirements.txt
+```
+
+## Configuration
+
+Create your environment file:
+
+```cmd
+copy .env.example .env
+```
+
+Open `.env` and add your own Groq API key:
 
 ```env
 GROQ_API_KEY=your_groq_api_key
 GROQ_MODEL=openai/gpt-oss-20b
 ```
 
-5. Run Flow:
+Never share or commit your `.env` file.
+
+## Run
 
 ```cmd
 python main.py
 ```
 
-## Notes
+## Security
 
-- Windows is the target operating system.
-- API credentials must be kept private.
-- The Vosk speech-recognition model may need to be downloaded separately if voice recognition is enabled.
+- Keep API keys private.
+- Never commit `.env` files.
+- Review desktop actions before allowing them to affect important work.
+
+## Contributing
+
+Contributions are welcome! Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a pull request.
 
 ## License
 
-This project is licensed under the MIT License.
+MIT License. See [LICENSE](LICENSE).
