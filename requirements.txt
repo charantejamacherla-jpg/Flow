@@ -1,0 +1,9 @@
+PySide6
+requests
+python-dotenv
+pyautogui
+pywin32
+mss
+Pillow
+sounddevice
+vosk
