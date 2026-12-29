@@ -15,7 +15,7 @@ def test_move_mouse_accepts_valid_coordinates():
         result = desktop.move_mouse(100, 100)
 
     assert result == "Mouse moved to (100, 100)."
-    mock_move.assert_called_once_with(100, 100, duration=0)
+    mock_move.assert_called_once_with(100, 100, duration=0.55)
 
 
 def test_click_mouse_requires_both_coordinates():

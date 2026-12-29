@@ -48,7 +48,7 @@ def move_mouse(x, y):
     if not (0 <= x < SCREEN_WIDTH and 0 <= y < SCREEN_HEIGHT):
         return "Error: Coordinates are outside the screen."
 
-    pyautogui.moveTo(x, y, duration=0)
+    pyautogui.moveTo(x, y, duration=0.55)
     return f"Mouse moved to ({x}, {y})."
 
 

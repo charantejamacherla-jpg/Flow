@@ -22,6 +22,6 @@ app.setWindowIcon(QIcon(str(ICON_PATH)))
 app.setQuitOnLastWindowClosed(False)
 
 window = FlowWindow()
-window.show()
+window.hide()
 
 sys.exit(app.exec())

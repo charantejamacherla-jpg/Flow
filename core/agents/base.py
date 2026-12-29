@@ -1,0 +1,110 @@
+from abc import ABC, abstractmethod
+from typing import Any
+
+from core.cancellation import is_cancelled
+from core.contracts import ToolResult
+from core.plan import Subtask
+from core.tool_registry import TOOL_REGISTRY
+
+
+class BaseAgent(ABC):
+    name = "base"
+
+    def __init__(self, registry=TOOL_REGISTRY, tool_executor=None):
+        self.registry = registry
+        self.tool_executor = tool_executor
+
+    @abstractmethod
+    def execute(self, task: Subtask) -> ToolResult:
+        raise NotImplementedError
+
+    def execute_actions(
+        self,
+        task: Subtask,
+        default_max_attempts: int = 1,
+    ) -> ToolResult:
+        if is_cancelled():
+            return ToolResult(
+                "failed",
+                "Command cancelled.",
+                tool_name=self.name,
+                error="Command cancelled.",
+            )
+
+        results = []
+        for action in task.actions:
+            if is_cancelled():
+                return ToolResult(
+                    "failed",
+                    "Command cancelled.",
+                    tool_name=self.name,
+                    error="Command cancelled.",
+                )
+
+            if not isinstance(action, dict):
+                return ToolResult(
+                    "failed",
+                    "Invalid action in specialist task.",
+                    tool_name=self.name,
+                    error="Action must be an object.",
+                )
+
+            name = action.get("tool")
+            arguments = action.get("arguments", {})
+
+            if name not in task.allowed_tools:
+                return ToolResult(
+                    "failed",
+                    f"Tool '{name}' is not allowed for task '{task.id}'.",
+                    tool_name=self.name,
+                    error="Unauthorized tool assignment.",
+                )
+
+            try:
+                name, arguments = self.registry.validate_call(
+                    {"function": {"name": name, "arguments": arguments}},
+                    task.allowed_tools,
+                )
+            except ValueError as error:
+                return ToolResult(
+                    "failed",
+                    str(error),
+                    tool_name=name if isinstance(name, str) else self.name,
+                    error=str(error),
+                )
+
+            if self.tool_executor is not None:
+                result = self.tool_executor(name, arguments)
+            else:
+                result = self.registry.execute(name, arguments)
+            results.append(result)
+            if not result.succeeded:
+                from core.tools import combine_execution_results
+                combined = combine_execution_results(results)
+                return ToolResult(
+                    combined.status,
+                    combined.message,
+                    data=combined.data,
+                    tool_name=self.name,
+                    error=combined.error,
+                    verification={
+                        "required": True,
+                        "confirmed": combined.status == "success",
+                        "partial_results": len(results),
+                    },
+                )
+
+        from core.tools import combine_execution_results
+        combined = combine_execution_results(results)
+        return ToolResult(
+            combined.status,
+            combined.message,
+            data=combined.data,
+            tool_name=self.name,
+            error=combined.error,
+            verification={
+                "required": True,
+                "confirmed": combined.status == "success",
+                "partial_results": len(results),
+            },
+        )

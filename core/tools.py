@@ -1,9 +1,10 @@
-
 import os
 import time
 import subprocess
 import shutil
 from urllib.parse import quote_plus, urlparse
+
+import win32gui
 
 from core.desktop import (
     focus_window,
@@ -18,19 +19,401 @@ from core.desktop import (
 )
 
 from core.screen import save_screenshot
+
 from core.research import (
+    navigate_or_create_url_tab,
     search_web,
     read_webpage,
-    ensure_research_chrome,
-    create_tab,
-    CDPConnection,
+    inspect_current_page,
+    click_page_element,
+    search_current_page,
+    scroll_current_page,
 )
+from core.contracts import (
+    ExecutionResult,
+    PermissionClassification,
+    ToolCategory,
+    ToolDefinition,
+)
+from core.tool_registry import TOOL_REGISTRY
 
 
 APP_ALLOWLIST = {
     "notepad": "notepad.exe",
     "calculator": "calc.exe",
 }
+
+
+def _type_text_tool(arguments):
+    text = arguments.get("text")
+
+    if not isinstance(text, str) or len(text) > 1000:
+        return "Error: Invalid text or text exceeds 1000 characters."
+
+    window = arguments.get("window_title")
+
+    if window is not None:
+        if not isinstance(window, str) or not window.strip():
+            return "Error: Invalid target window."
+
+        result = focus_window(window)
+
+        if not result.startswith("Activated:"):
+            return result
+
+        time.sleep(0.3)
+
+    return type_text(text)
+
+
+def _list_windows_tool(_arguments):
+    windows = list_windows()
+
+    return (
+        "Open windows:\n" + "\n".join(
+            f"- {window['title']}" for window in windows
+        )
+        if windows else "No visible windows found."
+    )
+
+
+def _search_current_page_tool(arguments):
+    outcome = search_current_page(arguments.get("query", ""))
+
+    if not isinstance(outcome, dict):
+        message = "Native website search returned an invalid result."
+        return ExecutionResult("failed", message, error=message)
+
+    status = outcome.get("status")
+    detail = outcome.get("message", "No search result details were returned.")
+    message = f"Native website search [{status}]: {detail}"
+    evidence = outcome.get("evidence")
+
+    if isinstance(evidence, list) and evidence:
+        message += " Evidence: " + ", ".join(str(item) for item in evidence)
+
+    error = outcome.get("error")
+    if error:
+        message += f" Error: {error}"
+
+    if status == "search_completed":
+        return ExecutionResult(
+            "success",
+            message,
+            data=outcome,
+        )
+
+    if status == "search_attempted_unverified":
+        return ExecutionResult(
+            "partial",
+            message,
+            data=outcome,
+            error="The website search was submitted but not verified.",
+        )
+
+    return ExecutionResult(
+        "failed",
+        message,
+        data=outcome,
+        error=str(error or detail),
+    )
+
+
+def _validate_search_youtube(arguments):
+    query = arguments.get("query")
+    if not isinstance(query, str) or not query.strip() or len(query) > 200:
+        raise ValueError("Invalid YouTube query.")
+
+
+def _validate_search_web(arguments):
+    query = arguments.get("query")
+    if not isinstance(query, str) or not query.strip():
+        raise ValueError("Invalid search query.")
+    amount = arguments.get("max_results", 3)
+    if (
+        not isinstance(amount, int)
+        or isinstance(amount, bool)
+        or not 1 <= amount <= 5
+    ):
+        raise ValueError("Search result count must be 1 to 5.")
+    arguments["max_results"] = amount
+
+
+def _validate_click_page_element(arguments):
+    index = arguments.get("index")
+    if not isinstance(index, int) or isinstance(index, bool) or index < 0:
+        raise ValueError("Invalid page element index.")
+
+
+def _validate_search_current_page(arguments):
+    query = arguments.get("query")
+    if not isinstance(query, str) or not query.strip() or len(query) > 500:
+        raise ValueError("Invalid website search query.")
+
+
+def _validate_scroll_current_page(arguments):
+    amount = arguments.get("amount", 600)
+    if (
+        not isinstance(amount, int)
+        or isinstance(amount, bool)
+        or not 100 <= amount <= 2000
+    ):
+        raise ValueError("Website scroll amount must be 100 to 2000.")
+    direction = arguments.get("direction", "down")
+    if direction not in {"up", "down"}:
+        raise ValueError("Invalid scroll direction.")
+
+
+_TOOL_REGISTRATIONS = [
+    ToolDefinition(
+        "open_app", "Open an approved desktop application.",
+        {"type": "object", "properties": {"app_name": {"type": "string", "enum": ["notepad", "calculator", "chrome"]}}, "required": ["app_name"]},
+        ToolCategory.COMPUTER, PermissionClassification.REVERSIBLE,
+        lambda arguments: open_app(arguments.get("app_name", "")),
+        success_prefixes=("Activated:",),
+        verification_required=True,
+    ),
+    ToolDefinition(
+        "open_url", "Open a website URL in Chrome.",
+        {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]},
+        ToolCategory.BROWSER, PermissionClassification.REVERSIBLE,
+        lambda arguments: open_url(arguments.get("url", "")),
+        success_prefixes=("Opened in Flow Chrome:",),
+        verification_required=True,
+    ),
+    ToolDefinition(
+        "browser_search", "Search Google in Chrome.",
+        {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
+        ToolCategory.BROWSER, PermissionClassification.REVERSIBLE,
+        lambda arguments: browser_search(arguments.get("query", "")),
+        success_prefixes=("Opened in Flow Chrome:",),
+        verification_required=True,
+    ),
+    ToolDefinition(
+        "search_youtube", "Search YouTube and display its search results.",
+        {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
+        ToolCategory.BROWSER, PermissionClassification.REVERSIBLE,
+        lambda arguments: search_youtube(arguments.get("query", "")),
+        success_prefixes=("Opened in Flow Chrome:",),
+        verification_required=True,
+        validator=_validate_search_youtube,
+    ),
+    ToolDefinition(
+        "focus_window", "Focus a desktop window.",
+        {"type": "object", "properties": {"title": {"type": "string"}}, "required": ["title"]},
+        ToolCategory.COMPUTER, PermissionClassification.REVERSIBLE,
+        lambda arguments: (
+            focus_window(arguments.get("title", ""))
+            if isinstance(arguments.get("title", ""), str)
+            and arguments.get("title", "").strip()
+            else "Error: Window title is required."
+        ),
+        success_prefixes=("Activated:",),
+        verification_required=True,
+    ),
+    ToolDefinition(
+        "list_windows", "List visible desktop windows.",
+        {"type": "object", "properties": {}},
+        ToolCategory.COMPUTER, PermissionClassification.READ_ONLY,
+        _list_windows_tool,
+        success_prefixes=("Open windows:", "No visible windows found."),
+        verification_required=True,
+    ),
+    ToolDefinition(
+        "capture_screen", "Capture a screenshot.",
+        {"type": "object", "properties": {}},
+        ToolCategory.COMPUTER, PermissionClassification.REVERSIBLE,
+        lambda _arguments: capture_screen(),
+        success_prefixes=("Screenshot captured locally:",),
+        verification_required=True,
+    ),
+    ToolDefinition(
+        "get_desktop_info", "Get desktop information.",
+        {"type": "object", "properties": {}},
+        ToolCategory.COMPUTER, PermissionClassification.READ_ONLY,
+        lambda _arguments: str(get_desktop_info()),
+        success_prefixes=("{",),
+        verification_required=True,
+    ),
+    ToolDefinition(
+        "move_mouse", "Move the mouse.",
+        {"type": "object", "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}}, "required": ["x", "y"]},
+        ToolCategory.COMPUTER, PermissionClassification.REVERSIBLE,
+        lambda arguments: move_mouse(arguments.get("x"), arguments.get("y")),
+        success_prefixes=("Mouse moved to ",),
+        verification_required=True,
+    ),
+    ToolDefinition(
+        "click_mouse", "Click at desktop coordinates.",
+        {"type": "object", "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}}, "required": ["x", "y"]},
+        ToolCategory.COMPUTER, PermissionClassification.CONSEQUENTIAL,
+        lambda arguments: click_mouse(arguments.get("x"), arguments.get("y")),
+        success_prefixes=("Mouse click completed.",),
+        verification_required=True,
+    ),
+    ToolDefinition(
+        "type_text", "Type text into the focused window.",
+        {"type": "object", "properties": {"text": {"type": "string"}, "window_title": {"type": "string"}}, "required": ["text"]},
+        ToolCategory.COMPUTER, PermissionClassification.CONSEQUENTIAL,
+        _type_text_tool,
+        success_prefixes=("Text entered.",),
+        verification_required=True,
+    ),
+    ToolDefinition(
+        "press_key", "Press a keyboard key.",
+        {"type": "object", "properties": {"key": {"type": "string"}}, "required": ["key"]},
+        ToolCategory.COMPUTER, PermissionClassification.CONSEQUENTIAL,
+        lambda arguments: press_key(arguments.get("key", "")),
+        success_prefixes=("Pressed ",),
+        verification_required=True,
+    ),
+    ToolDefinition(
+        "hotkey", "Press a keyboard combination.",
+        {"type": "object", "properties": {"keys": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 4}}, "required": ["keys"]},
+        ToolCategory.COMPUTER, PermissionClassification.CONSEQUENTIAL,
+        lambda arguments: (
+            hotkey(*arguments["keys"])
+            if isinstance(arguments.get("keys"), list)
+            and 1 <= len(arguments["keys"]) <= 4
+            else "Error: Provide between 1 and 4 keys."
+        ),
+        success_prefixes=("Keyboard shortcut executed:",),
+        verification_required=True,
+    ),
+    ToolDefinition(
+        "scroll_page", "Scroll the current page.",
+        {"type": "object", "properties": {"direction": {"type": "string", "enum": ["up", "down"]}, "amount": {"type": "integer", "minimum": 1, "maximum": 20}}, "required": ["direction"]},
+        ToolCategory.COMPUTER, PermissionClassification.REVERSIBLE,
+        lambda arguments: scroll_page(arguments.get("direction", ""), arguments.get("amount", 3)),
+        success_prefixes=("Scrolled ",),
+        verification_required=True,
+    ),
+    ToolDefinition(
+        "search_web", "Search the web for research.",
+        {"type": "object", "properties": {"query": {"type": "string"}, "max_results": {"type": "integer", "minimum": 1, "maximum": 5}}, "required": ["query"]},
+        ToolCategory.RESEARCH, PermissionClassification.READ_ONLY,
+        lambda arguments: search_web(arguments.get("query", ""), arguments.get("max_results", 5)),
+        success_prefixes=("GOOGLE SEARCH:",),
+        verification_required=True,
+        validator=_validate_search_web,
+    ),
+    ToolDefinition(
+        "read_webpage", "Read a public webpage.",
+        {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]},
+        ToolCategory.RESEARCH, PermissionClassification.READ_ONLY,
+        lambda arguments: read_webpage(arguments.get("url", "")),
+        success_prefixes=("WEBPAGE:",),
+        verification_required=True,
+    ),
+    ToolDefinition(
+        "inspect_current_page", "Inspect the currently connected Chrome website.",
+        {"type": "object", "properties": {}},
+        ToolCategory.BROWSER, PermissionClassification.READ_ONLY,
+        lambda _arguments: inspect_current_page(),
+        success_prefixes=("{",),
+        verification_required=True,
+    ),
+    ToolDefinition(
+        "click_page_element", "Click a visible interactive element on the current website.",
+        {"type": "object", "properties": {"index": {"type": "integer", "minimum": 0}}, "required": ["index"]},
+        ToolCategory.BROWSER, PermissionClassification.CONSEQUENTIAL,
+        lambda arguments: click_page_element(arguments.get("index")),
+        success_prefixes=("Clicked:",),
+        verification_required=True,
+        validator=_validate_click_page_element,
+    ),
+    ToolDefinition(
+        "search_current_page", "Search the selected Flow-owned website through its native search field.",
+        {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
+        ToolCategory.BROWSER, PermissionClassification.REVERSIBLE,
+        _search_current_page_tool,
+        success_prefixes=("Native website search [search_completed]:",),
+        verification_required=True,
+        validator=_validate_search_current_page,
+    ),
+    ToolDefinition(
+        "scroll_current_page", "Scroll the currently connected website.",
+        {"type": "object", "properties": {"direction": {"type": "string", "enum": ["up", "down"]}, "amount": {"type": "integer", "minimum": 100, "maximum": 2000}}, "required": ["direction"]},
+        ToolCategory.BROWSER, PermissionClassification.REVERSIBLE,
+        lambda arguments: scroll_current_page(
+            arguments.get("direction", "down"),
+            arguments.get("amount", 600),
+        ),
+        success_prefixes=("Scrolled ",),
+        verification_required=True,
+        validator=_validate_scroll_current_page,
+    ),
+]
+
+for _definition in _TOOL_REGISTRATIONS:
+    TOOL_REGISTRY.register(_definition)
+
+TOOL_EXECUTORS = TOOL_REGISTRY.executors
+TOOL_SUCCESS_PREFIXES = {
+    name: definition.success_prefixes
+    for name, definition in (
+        (tool.name, tool) for tool in TOOL_REGISTRY.get_tools()
+    )
+}
+
+
+def execute_tool_result(tool_name, arguments=None):
+    return TOOL_REGISTRY.execute(tool_name, arguments)
+
+
+def combine_execution_results(results):
+    results = list(results)
+
+    if not results:
+        return ExecutionResult("success", "", data=[])
+
+    completed = []
+
+    for result in results:
+        if result.succeeded:
+            completed.append(result)
+            continue
+
+        message = result.message
+
+        if completed:
+            completed_messages = "\n".join(
+                f"- {item.message}" for item in completed
+            )
+            message = (
+                f"Completed actions:\n{completed_messages}\n"
+                f"Action stopped: {result.message}"
+            )
+
+        return ExecutionResult(
+            "partial" if completed else result.status,
+            message,
+            data=[
+                item.data for item in completed
+            ] + (
+                [result.data]
+                if result.data is not None
+                else []
+            ),
+            error=result.error,
+        )
+
+    if any(result.status == "partial" for result in results):
+        return ExecutionResult(
+            "partial",
+            "\n".join(result.message for result in results),
+            data=[result.data for result in results],
+            error=next(
+                (result.error for result in results if result.error),
+                None,
+            ),
+        )
+
+    return ExecutionResult(
+        "success",
+        "\n".join(result.message for result in results),
+        data=[result.data for result in results],
+    )
 
 
 def find_app_window(app_name):
@@ -107,7 +490,7 @@ def open_app(app_name):
         return f"Error opening application: {error}"
 
 
-def open_url(url):
+def open_url(url, new_tab=False):
     if not isinstance(url, str) or not url.strip():
         return "Error: A URL is required."
 
@@ -121,25 +504,13 @@ def open_url(url):
     if parsed.scheme not in ("https", "http") or not parsed.hostname:
         return "Error: Invalid web address."
 
-    result = open_app("chrome")
-
-    if result.startswith("Error:"):
-        return result
-
     try:
-        time.sleep(0.3)
+        navigate_or_create_url_tab(url)
 
-        # Open a new tab instead of replacing the current page.
-        hotkey("ctrl", "t")
-        time.sleep(0.15)
-
-        type_text(url)
-        press_key("enter")
-
-        return f"Opened in a new Chrome tab: {url}"
+        return f"Opened in Flow Chrome: {url}"
 
     except Exception as error:
-        return f"Error opening new tab: {error}"
+        return f"Error opening URL: {error}"
 
 
 def browser_search(query):
@@ -156,7 +527,8 @@ def browser_search(query):
 
     return open_url(url)
 
-def play_youtube(query):
+
+def search_youtube(query):
     if not isinstance(query, str) or not query.strip():
         return "Error: YouTube search query is required."
 
@@ -165,115 +537,13 @@ def play_youtube(query):
     if len(query) > 200:
         return "Error: Search query is too long."
 
-    connection = None
+    search_url = (
+        "https://www.youtube.com/results?search_query="
+        + quote_plus(query)
+    )
 
-    try:
-        ensure_research_chrome()
+    return open_url(search_url)
 
-        search_url = (
-            "https://www.youtube.com/results?search_query="
-            + quote_plus(query)
-        )
-
-        tab = create_tab(search_url)
-
-        connection = CDPConnection(
-            tab["webSocketDebuggerUrl"]
-        )
-
-        connection.command("Page.enable")
-
-        video = None
-
-        for _ in range(20):
-            time.sleep(0.5)
-
-            video = connection.evaluate("""
-                (() => {
-                    const a = document.querySelector('a#video-title');
-
-                    if (!a || !a.href) return null;
-
-                    return {
-                        url: a.href,
-                        title: a.title || a.textContent.trim()
-                    };
-                })()
-            """)
-
-            if video and video.get("url"):
-                break
-
-        if not video:
-            return "No YouTube video results found."
-
-        video_url = video["url"]
-        parsed = urlparse(video_url)
-
-        if (
-            parsed.hostname not in ("www.youtube.com", "youtube.com")
-            or not parsed.path.startswith("/watch")
-        ):
-            return "Invalid YouTube video result."
-
-        connection.command(
-            "Page.navigate",
-            {"url": video_url}
-        )
-
-        player_ready = False
-
-        for _ in range(30):
-            time.sleep(0.5)
-
-            player_ready = connection.evaluate("""
-                (() => {
-                    const video = document.querySelector('video');
-
-                    return !!video &&
-                           video.readyState >= 2 &&
-                           video.error === null;
-                })()
-            """)
-
-            if player_ready:
-                break
-
-        if not player_ready:
-            status = "Video opened, but the player is not ready."
-        else:
-            playback = connection.evaluate("""
-                (() => {
-                    const video = document.querySelector('video');
-
-                    if (!video) return 'NO_VIDEO';
-
-                    return video.paused
-                        ? 'PAUSED'
-                        : 'PLAYING';
-                })()
-            """)
-
-            if playback == "PLAYING":
-                status = "Playback started."
-            else:
-                status = (
-                    "Video opened. Chrome may require you to "
-                    "press Play manually."
-                )
-
-        return (
-            f"{status}\n"
-            f"Video: {video['title']}\n"
-            f"URL: {video_url}"
-        )
-
-    except Exception as error:
-        return f"YouTube playback error: {error}"
-
-    finally:
-        if connection:
-            connection.close()
 
 def capture_screen():
     try:
@@ -283,106 +553,4 @@ def capture_screen():
 
 
 def execute_tool(tool_name, arguments=None):
-    if not isinstance(arguments, dict):
-        return "Error: Tool arguments must be an object."
-
-    try:
-        if tool_name == "open_app":
-            return open_app(arguments.get("app_name", ""))
-
-        if tool_name == "open_url":
-            return open_url(arguments.get("url", ""))
-
-        if tool_name == "browser_search":
-            return browser_search(arguments.get("query", ""))
-        
-        if tool_name == "play_youtube":
-            return play_youtube(arguments.get("query", ""))
-
-        if tool_name == "focus_window":
-            title = arguments.get("title", "")
-
-            if not isinstance(title, str) or not title.strip():
-                return "Error: Window title is required."
-
-            return focus_window(title)
-
-        if tool_name == "list_windows":
-            windows = list_windows()
-
-            return (
-                "Open windows:\n" + "\n".join(
-                    f"- {w['title']}" for w in windows
-                )
-                if windows else "No visible windows found."
-            )
-
-        if tool_name == "capture_screen":
-            return capture_screen()
-
-        if tool_name == "get_desktop_info":
-            return str(get_desktop_info())
-
-        if tool_name == "move_mouse":
-            return move_mouse(
-                arguments.get("x"),
-                arguments.get("y"),
-            )
-
-        if tool_name == "click_mouse":
-            return click_mouse(
-                arguments.get("x"),
-                arguments.get("y"),
-            )
-
-        if tool_name == "type_text":
-            text = arguments.get("text")
-
-            if not isinstance(text, str) or len(text) > 1000:
-                return "Error: Invalid text or text exceeds 1000 characters."
-
-            window = arguments.get("window_title")
-
-            if window is not None:
-                if not isinstance(window, str) or not window.strip():
-                    return "Error: Invalid target window."
-
-                result = focus_window(window)
-
-                if not result.startswith("Activated:"):
-                    return result
-
-                time.sleep(0.3)
-
-            return type_text(text)
-
-        if tool_name == "press_key":
-            return press_key(arguments.get("key", ""))
-
-        if tool_name == "hotkey":
-            keys = arguments.get("keys")
-
-            if not isinstance(keys, list) or not 1 <= len(keys) <= 4:
-                return "Error: Provide between 1 and 4 keys."
-
-            return hotkey(*keys)
-
-        if tool_name == "scroll_page":
-            return scroll_page(
-                arguments.get("direction", ""),
-                arguments.get("amount", 3),
-            )
-
-        if tool_name == "search_web":
-            query = arguments.get("query", "")
-            max_results = arguments.get("max_results", 5)
-
-            return search_web(query, max_results)
-
-        if tool_name == "read_webpage":
-            return read_webpage(arguments.get("url", ""))
-
-        return f"Error: Tool '{tool_name}' is not registered."
-
-    except Exception as error:
-        return f"Tool execution error: {error}"
+    return execute_tool_result(tool_name, arguments).message
