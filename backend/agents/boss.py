@@ -2,12 +2,12 @@ import json
 import re
 from typing import Callable
 
-from core.agents.base import BaseAgent
-from core.agents.research import ResearchAgent
-from core.agents.computer import ComputerAgent
-from core.cancellation import is_cancelled
-from core.contracts import ToolResult
-from core.plan import (
+from backend.agents.base import BaseAgent
+from backend.agents.research import ResearchAgent
+from backend.agents.computer import ComputerAgent
+from backend.cancellation import is_cancelled
+from backend.contracts import ToolResult
+from backend.plan import (
     PlanStatus,
     PlanValidationError,
     Subtask,
@@ -16,7 +16,7 @@ from core.plan import (
     topological_order,
     validate_plan,
 )
-from core.tool_registry import TOOL_REGISTRY
+from backend.tool_registry import TOOL_REGISTRY
 
 
 MAX_PLAN_RECOVERY_ATTEMPTS = 1

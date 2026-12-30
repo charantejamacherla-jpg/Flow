@@ -6,7 +6,7 @@ from urllib.parse import quote_plus, urlparse
 
 import win32gui
 
-from core.desktop import (
+from backend.desktop import (
     focus_window,
     list_windows,
     get_desktop_info,
@@ -18,9 +18,9 @@ from core.desktop import (
     scroll_page,
 )
 
-from core.screen import save_screenshot
+from backend.screen import save_screenshot
 
-from core.research import (
+from backend.research import (
     navigate_or_create_url_tab,
     search_web,
     read_webpage,
@@ -29,13 +29,13 @@ from core.research import (
     search_current_page,
     scroll_current_page,
 )
-from core.contracts import (
+from backend.contracts import (
     ExecutionResult,
     PermissionClassification,
     ToolCategory,
     ToolDefinition,
 )
-from core.tool_registry import TOOL_REGISTRY
+from backend.tool_registry import TOOL_REGISTRY
 
 
 APP_ALLOWLIST = {

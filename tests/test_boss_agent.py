@@ -5,15 +5,15 @@ from unittest.mock import Mock
 
 import pytest
 
-from core import cancellation
-from core.agents.boss import BossAgent
-from core.contracts import (
+from backend import cancellation
+from backend.agents.boss import BossAgent
+from backend.contracts import (
     PermissionClassification,
     ToolCategory,
     ToolDefinition,
     ToolResult,
 )
-from core.plan import (
+from backend.plan import (
     PlanStatus,
     PlanValidationError,
     Subtask,
@@ -21,12 +21,12 @@ from core.plan import (
     TaskStatus,
     validate_plan,
 )
-from core.tool_registry import ToolRegistry
+from backend.tool_registry import ToolRegistry
 
 
 @pytest.fixture(autouse=True)
 def mock_tool_result_combiner(monkeypatch):
-    module = types.ModuleType("core.tools")
+    module = types.ModuleType("backend.tools")
 
     def combine(results):
         results = list(results)
@@ -66,7 +66,7 @@ def mock_tool_result_combiner(monkeypatch):
         )
 
     module.combine_execution_results = combine
-    monkeypatch.setitem(sys.modules, "core.tools", module)
+    monkeypatch.setitem(sys.modules, "backend.tools", module)
 
 
 def _test_registry():
@@ -357,7 +357,7 @@ def test_dependent_task_is_blocked_after_failure():
     registry = _test_registry()
     class FailingExecutor:
         def __call__(self, name, arguments):
-            from core.contracts import ToolResult
+            from backend.contracts import ToolResult
             return ToolResult(
                 "failed",
                 "Actual failure",
@@ -454,7 +454,7 @@ def test_retry_limit_is_bounded():
 
     def failing_executor(name, arguments):
         executions.append((name, arguments))
-        from core.contracts import ToolResult
+        from backend.contracts import ToolResult
         return ToolResult(
             "failed",
             "Temporary failure",
@@ -501,7 +501,7 @@ def test_cancellation_stops_execution():
 
     def executor(name, arguments):
         executions.append((name, arguments))
-        from core.contracts import ToolResult
+        from backend.contracts import ToolResult
         return ToolResult(
             "success",
             "Opened",

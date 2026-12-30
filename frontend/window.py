@@ -18,15 +18,15 @@ from PySide6.QtWidgets import (
     QApplication,
 )
 
-from core.brain import ask_skydive
-from core.tools import execute_tool
-from core.voice import listen
-from core.cancellation import (
+from backend.brain import ask_skydive
+from backend.tools import execute_tool
+from backend.voice import listen
+from backend.cancellation import (
     begin_command,
     cancel_current_command,
     finish_command,
 )
-from ui.taskbar_glow import TaskbarGlowManager
+from frontend.taskbar_glow import TaskbarGlowManager
 
 
 class WorkerSignals(QObject):
@@ -307,7 +307,7 @@ class FlowWindow(QMainWindow):
         super().__init__()
 
         base_dir = Path(__file__).resolve().parent.parent
-        icon_path = base_dir / "skydive_icon.ico"
+        icon_path = base_dir / "frontend" / "assets" / "skydive_icon.ico"
 
         self.app_icon = QIcon(str(icon_path))
 

@@ -1,16 +1,16 @@
 import pytest
 
-from core.contracts import (
+from backend.contracts import (
     PermissionClassification,
     ToolCategory,
     ToolDefinition,
 )
-from core.tool_registry import (
+from backend.tool_registry import (
     ToolRegistry,
     ToolRegistrationError,
     UnknownToolError,
 )
-from core import cancellation, tools
+from backend import cancellation, tools
 
 
 def _test_definition(
@@ -206,7 +206,7 @@ def test_cancellation_propagates(monkeypatch):
 
 def test_existing_registry_is_authoritative_and_filterable():
     assert tools.TOOL_EXECUTORS is __import__(
-        "core.tool_registry",
+        "backend.tool_registry",
         fromlist=["TOOL_REGISTRY"],
     ).TOOL_REGISTRY.executors
 

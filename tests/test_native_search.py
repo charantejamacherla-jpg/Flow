@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from core import brain, research, tools
+from backend import brain, research, tools
 
 
 def _candidate(**overrides):

@@ -1,10 +1,10 @@
 from abc import ABC, abstractmethod
 from typing import Any
 
-from core.cancellation import is_cancelled
-from core.contracts import ToolResult
-from core.plan import Subtask
-from core.tool_registry import TOOL_REGISTRY
+from backend.cancellation import is_cancelled
+from backend.contracts import ToolResult
+from backend.plan import Subtask
+from backend.tool_registry import TOOL_REGISTRY
 
 
 class BaseAgent(ABC):
@@ -79,7 +79,7 @@ class BaseAgent(ABC):
                 result = self.registry.execute(name, arguments)
             results.append(result)
             if not result.succeeded:
-                from core.tools import combine_execution_results
+                from backend.tools import combine_execution_results
                 combined = combine_execution_results(results)
                 return ToolResult(
                     combined.status,
@@ -94,7 +94,7 @@ class BaseAgent(ABC):
                     },
                 )
 
-        from core.tools import combine_execution_results
+        from backend.tools import combine_execution_results
         combined = combine_execution_results(results)
         return ToolResult(
             combined.status,

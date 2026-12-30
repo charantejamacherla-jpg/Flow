@@ -2,7 +2,7 @@
 import pytest
 from unittest.mock import patch
 
-from core import desktop
+from backend import desktop
 
 
 def test_move_mouse_rejects_out_of_screen_coordinates():
@@ -11,7 +11,7 @@ def test_move_mouse_rejects_out_of_screen_coordinates():
 
 
 def test_move_mouse_accepts_valid_coordinates():
-    with patch("core.desktop.pyautogui.moveTo") as mock_move:
+    with patch("backend.desktop.pyautogui.moveTo") as mock_move:
         result = desktop.move_mouse(100, 100)
 
     assert result == "Mouse moved to (100, 100)."
@@ -29,7 +29,7 @@ def test_press_key_rejects_unsafe_key():
 
 
 def test_press_key_accepts_allowed_key():
-    with patch("core.desktop.pyautogui.press") as mock_press:
+    with patch("backend.desktop.pyautogui.press") as mock_press:
         result = desktop.press_key("enter")
 
     assert result == "Pressed enter."

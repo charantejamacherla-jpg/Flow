@@ -8,9 +8,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
-from core import brain, cancellation
-from ui.window import FlowWindow
-from ui.taskbar_glow import (
+from backend import brain, cancellation
+from frontend.window import FlowWindow
+from frontend.taskbar_glow import (
     STATE_IDLE,
     STATE_LISTENING,
     STATE_THINKING,
@@ -69,7 +69,7 @@ def test_cancelled_brain_sequence_stops_before_later_action(monkeypatch):
 @pytest.fixture
 def flow_window(monkeypatch):
     monkeypatch.setattr(
-        "ui.window.QTimer.singleShot",
+        "frontend.window.QTimer.singleShot",
         lambda *_args: None,
     )
     monkeypatch.setattr(

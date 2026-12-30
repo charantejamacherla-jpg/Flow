@@ -1,6 +1,6 @@
-from core.agents.base import BaseAgent
-from core.contracts import ToolResult
-from core.plan import Subtask
+from backend.agents.base import BaseAgent
+from backend.contracts import ToolResult
+from backend.plan import Subtask
 
 
 class ComputerAgent(BaseAgent):

@@ -132,15 +132,15 @@ def list_windows():
     windows = []
 
     def callback(hwnd, _):
-        title = win32gui.GetWindowText(hwnd)
+        title = win32gfrontend.GetWindowText(hwnd)
 
-        if win32gui.IsWindowVisible(hwnd) and title:
+        if win32gfrontend.IsWindowVisible(hwnd) and title:
             windows.append({
                 "hwnd": hwnd,
                 "title": title,
             })
 
-    win32gui.EnumWindows(callback, None)
+    win32gfrontend.EnumWindows(callback, None)
     return windows
 
 
@@ -159,8 +159,8 @@ def focus_window(title):
     hwnd = matches[0]["hwnd"]
 
     try:
-        win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
-        win32gui.SetForegroundWindow(hwnd)
+        win32gfrontend.ShowWindow(hwnd, win32con.SW_RESTORE)
+        win32gfrontend.SetForegroundWindow(hwnd)
         time.sleep(0.1)
 
         return f"Activated: {matches[0]['title']}"

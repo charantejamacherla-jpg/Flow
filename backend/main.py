@@ -6,14 +6,14 @@ from pathlib import Path
 from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QIcon
 
-from ui.window import FlowWindow
+from frontend.window import FlowWindow
 
 APP_ID = "Charan.Flow.V1"
 
 ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
 
-BASE_DIR = Path(__file__).resolve().parent
-ICON_PATH = BASE_DIR / "skydive_icon.ico"
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+ICON_PATH = PROJECT_ROOT / "frontend" / "assets" / "skydive_icon.ico"
 
 app = QApplication(sys.argv)
 app.setApplicationName("Flow")

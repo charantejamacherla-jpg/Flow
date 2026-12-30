@@ -2,8 +2,8 @@ import copy
 import json
 from typing import Callable, Iterable
 
-from core.cancellation import is_cancelled
-from core.contracts import (
+from backend.cancellation import is_cancelled
+from backend.contracts import (
     ExecutionResult,
     PermissionClassification,
     ToolCategory,

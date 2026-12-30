@@ -8,7 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
-from ui.window import FlowWindow
+from frontend.window import FlowWindow
 
 
 _APP = QApplication.instance() or QApplication([])
@@ -17,7 +17,7 @@ _APP = QApplication.instance() or QApplication([])
 @pytest.fixture
 def flow_window(monkeypatch):
     monkeypatch.setattr(
-        "ui.window.QTimer.singleShot",
+        "frontend.window.QTimer.singleShot",
         lambda *_args: None,
     )
     monkeypatch.setattr(

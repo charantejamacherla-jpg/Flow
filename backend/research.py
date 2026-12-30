@@ -17,7 +17,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from html.parser import HTMLParser
 from urllib.parse import urlparse, urljoin
-from core.cancellation import is_cancelled, wait_for
+from backend.cancellation import is_cancelled, wait_for
 
 
 DEBUG_PORT = 9222

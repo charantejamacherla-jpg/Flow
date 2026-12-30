@@ -11,21 +11,21 @@ from datetime import datetime
 from urllib.parse import urlparse
 from dotenv import load_dotenv
 
-from core.tools import (
+from backend.tools import (
     ExecutionResult,
     combine_execution_results,
     execute_tool_result,
     TOOL_EXECUTORS,
 )
-from core.contracts import ToolCategory
-from core.tool_registry import TOOL_REGISTRY
-from core.agents.boss import BossAgent
-from core.cancellation import (
+from backend.contracts import ToolCategory
+from backend.tool_registry import TOOL_REGISTRY
+from backend.agents.boss import BossAgent
+from backend.cancellation import (
     begin_command,
     finish_command,
     is_cancelled,
 )
-from core.research import (
+from backend.research import (
     begin_browser_command,
     end_browser_command,
     search_web,

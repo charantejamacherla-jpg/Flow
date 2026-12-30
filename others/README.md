@@ -23,7 +23,7 @@ Flow is an experimental Windows desktop AI assistant built with Python and PySid
 - Groq API
 - PyAutoGUI
 - Windows API (pywin32)
-- Vosk
+- Whisper (faster-whisper) and NumPy
 - MSS and Pillow
 
 ## Requirements
@@ -51,7 +51,7 @@ python -m venv .venv
 Install dependencies:
 
 ```cmd
-python -m pip install -r requirements.txt
+python -m pip install -r others\requirements.txt
 ```
 
 ## Configuration
@@ -59,7 +59,7 @@ python -m pip install -r requirements.txt
 Create your environment file:
 
 ```cmd
-copy .env.example .env
+copy others\config\.env.example .env
 ```
 
 Open `.env` and add your own Groq API key:
@@ -74,7 +74,7 @@ Never share or commit your `.env` file.
 ## Run
 
 ```cmd
-python main.py
+python -m backend.main
 ```
 
 ## Security
@@ -85,7 +85,7 @@ python main.py
 
 ## Contributing
 
-Contributions are welcome! Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a pull request.
+Contributions are welcome! Read [CONTRIBUTING.md](docs/CONTRIBUTING.md) before submitting a pull request.
 
 ## License
 

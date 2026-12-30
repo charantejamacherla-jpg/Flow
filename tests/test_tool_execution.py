@@ -2,7 +2,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from core import brain, tools
+from backend import brain, tools
 
 
 def test_ai_tool_schemas_match_available_executors():

@@ -6,4 +6,6 @@ pywin32
 mss
 Pillow
 sounddevice
+numpy
+faster-whisper
 vosk
