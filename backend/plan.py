@@ -24,6 +24,22 @@ class TaskStatus(str, Enum):
     CANCELLED = "cancelled"
 
 
+@dataclass(frozen=True)
+class DependencyResult:
+    source_task_id: str
+    status: TaskStatus
+    result_data: Any
+    verification: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "source_task_id": self.source_task_id,
+            "status": self.status.value,
+            "result_data": self.result_data,
+            "verification": dict(self.verification),
+        }
+
+
 @dataclass
 class Subtask:
     id: str
@@ -38,6 +54,7 @@ class Subtask:
     error: str | None = None
     attempts: int = 0
     max_attempts: int = 1
+    dependency_results: list[DependencyResult] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -46,6 +63,9 @@ class Subtask:
             "specialist": self.specialist,
             "allowed_tools": list(self.allowed_tools),
             "dependencies": list(self.dependencies),
+            "dependency_results": [
+                result.to_dict() for result in self.dependency_results
+            ],
             "actions": list(self.actions),
             "status": self.status.value,
             "result": self.result,

@@ -27,7 +27,10 @@ tests/                     Automated tests
 3. `backend.brain` routes user requests to direct local commands, web research,
    or the AI planning flow. Provider keys are read from the root `.env` file.
 4. `backend.agents.boss` builds and validates plans, schedules the research
-   and computer specialists, tracks outcomes and synthesizes a response.
+   and computer specialists, passes bounded results from completed
+   prerequisites to dependent tasks, tracks outcomes and synthesizes a
+   response. Failed, partial, blocked or unverified prerequisites prevent
+   dependent dispatch.
 5. `backend.tool_registry` validates tool definitions and calls. Registered
    tools in `backend.tools` delegate to desktop controls, browser research and
    screen capture modules.

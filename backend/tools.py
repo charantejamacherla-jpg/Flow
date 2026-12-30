@@ -101,6 +101,7 @@ def _search_current_page_tool(arguments):
             "success",
             message,
             data=outcome,
+            verification={"required": True, "confirmed": True},
         )
 
     if status == "search_attempted_unverified":
@@ -109,6 +110,7 @@ def _search_current_page_tool(arguments):
             message,
             data=outcome,
             error="The website search was submitted but not verified.",
+            verification={"required": True, "confirmed": False},
         )
 
     return ExecutionResult(
@@ -116,6 +118,7 @@ def _search_current_page_tool(arguments):
         message,
         data=outcome,
         error=str(error or detail),
+        verification={"required": True, "confirmed": False},
     )
 
 

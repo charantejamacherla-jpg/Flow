@@ -32,6 +32,24 @@ class BaseAgent(ABC):
             )
 
         results = []
+        verification_requirements = []
+
+        def summarize_verification(status: str) -> dict[str, Any]:
+            return {
+                "required": any(verification_requirements),
+                "confirmed": (
+                    status == "success"
+                    and bool(results)
+                    and all(
+                        result.status == "success"
+                        and result.verification is not None
+                        and result.verification.get("confirmed") is True
+                        for result in results
+                    )
+                ),
+                "partial_results": len(results),
+            }
+
         for action in task.actions:
             if is_cancelled():
                 return ToolResult(
@@ -73,11 +91,19 @@ class BaseAgent(ABC):
                     error=str(error),
                 )
 
+            definition = self.registry.lookup(name)
             if self.tool_executor is not None:
                 result = self.tool_executor(name, arguments)
             else:
                 result = self.registry.execute(name, arguments)
             results.append(result)
+            verification_requirements.append(
+                definition.verification_required
+                or (
+                    result.verification is not None
+                    and result.verification.get("required") is True
+                )
+            )
             if not result.succeeded:
                 from backend.tools import combine_execution_results
                 combined = combine_execution_results(results)
@@ -87,11 +113,7 @@ class BaseAgent(ABC):
                     data=combined.data,
                     tool_name=self.name,
                     error=combined.error,
-                    verification={
-                        "required": True,
-                        "confirmed": combined.status == "success",
-                        "partial_results": len(results),
-                    },
+                    verification=summarize_verification(combined.status),
                 )
 
         from backend.tools import combine_execution_results
@@ -102,9 +124,5 @@ class BaseAgent(ABC):
             data=combined.data,
             tool_name=self.name,
             error=combined.error,
-            verification={
-                "required": True,
-                "confirmed": combined.status == "success",
-                "partial_results": len(results),
-            },
+            verification=summarize_verification(combined.status),
         )
