@@ -2,6 +2,7 @@ import pytest
 
 from backend.contracts import (
     PermissionClassification,
+    PermissionPolicy,
     ToolCategory,
     ToolDefinition,
 )
@@ -145,6 +146,137 @@ def test_category_and_explicit_allowed_filtering():
             allowed_names=["browser_test"],
         )
     ] == ["browser_test"]
+
+
+@pytest.mark.parametrize(
+    ("classification", "expected"),
+    [
+        (PermissionClassification.READ_ONLY, PermissionPolicy.AUTOMATIC),
+        (
+            PermissionClassification.REVERSIBLE,
+            PermissionPolicy.AUTOMATIC,
+        ),
+        (
+            PermissionClassification.CONSEQUENTIAL,
+            PermissionPolicy.APPROVAL_REQUIRED,
+        ),
+        (
+            PermissionClassification.DESTRUCTIVE,
+            PermissionPolicy.APPROVAL_REQUIRED,
+        ),
+    ],
+)
+def test_permission_policy_defaults_are_conservative(
+    monkeypatch,
+    classification,
+    expected,
+):
+    monkeypatch.delenv(
+        f"FLOW_PERMISSION_POLICY_{classification.name}",
+        raising=False,
+    )
+
+    assert ToolRegistry().get_permission_policy(classification) == expected
+
+
+@pytest.mark.parametrize(
+    ("classification", "configured", "expected"),
+    [
+        (
+            PermissionClassification.READ_ONLY,
+            "approval_required",
+            PermissionPolicy.APPROVAL_REQUIRED,
+        ),
+        (
+            PermissionClassification.REVERSIBLE,
+            "automatic",
+            PermissionPolicy.AUTOMATIC,
+        ),
+        (
+            PermissionClassification.CONSEQUENTIAL,
+            "automatic",
+            PermissionPolicy.AUTOMATIC,
+        ),
+        (
+            PermissionClassification.DESTRUCTIVE,
+            "automatic",
+            PermissionPolicy.AUTOMATIC,
+        ),
+    ],
+)
+def test_permission_policy_accepts_custom_settings(
+    monkeypatch,
+    classification,
+    configured,
+    expected,
+):
+    monkeypatch.setenv(
+        f"FLOW_PERMISSION_POLICY_{classification.name}",
+        f"  {configured.upper()}  ",
+    )
+
+    assert ToolRegistry().get_permission_policy(classification) == expected
+
+
+@pytest.mark.parametrize(
+    ("classification", "expected"),
+    [
+        (
+            PermissionClassification.READ_ONLY,
+            PermissionPolicy.APPROVAL_REQUIRED,
+        ),
+        (
+            PermissionClassification.REVERSIBLE,
+            PermissionPolicy.AUTOMATIC,
+        ),
+        (
+            PermissionClassification.CONSEQUENTIAL,
+            PermissionPolicy.APPROVAL_REQUIRED,
+        ),
+        (
+            PermissionClassification.DESTRUCTIVE,
+            PermissionPolicy.APPROVAL_REQUIRED,
+        ),
+    ],
+)
+def test_invalid_permission_policy_falls_back_conservatively(
+    monkeypatch,
+    caplog,
+    classification,
+    expected,
+):
+    setting_name = f"FLOW_PERMISSION_POLICY_{classification.name}"
+    monkeypatch.setenv(setting_name, "invalid-policy")
+
+    assert (
+        ToolRegistry().get_permission_policy(classification)
+        == expected
+    )
+    assert setting_name in caplog.text
+
+
+def test_permission_policy_does_not_change_tool_execution(monkeypatch):
+    monkeypatch.setenv(
+        "FLOW_PERMISSION_POLICY_CONSEQUENTIAL",
+        "approval_required",
+    )
+    executions = []
+    registry = ToolRegistry()
+    registry.register(_test_definition(
+        permission=PermissionClassification.CONSEQUENTIAL,
+        executor=lambda arguments: (
+            executions.append(arguments) or "SUCCESS:done"
+        ),
+    ))
+
+    assert registry.get_permission_policy(
+        PermissionClassification.CONSEQUENTIAL
+    ) == PermissionPolicy.APPROVAL_REQUIRED
+    assert registry.execute(
+        "test_tool",
+        {"query": "hello"},
+    ).succeeded
+    assert executions == [{"query": "hello"}]
 
 
 def test_structured_success_failure_and_partial_results():

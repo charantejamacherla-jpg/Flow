@@ -19,6 +19,11 @@ class PermissionClassification(str, Enum):
     DESTRUCTIVE = "destructive"
 
 
+class PermissionPolicy(str, Enum):
+    AUTOMATIC = "automatic"
+    APPROVAL_REQUIRED = "approval_required"
+
+
 ToolStatus = Literal["success", "failed", "partial"]
 
 

@@ -1,15 +1,27 @@
 import copy
 import json
+import logging
+import os
 from typing import Callable, Iterable
 
 from backend.cancellation import is_cancelled
 from backend.contracts import (
     ExecutionResult,
     PermissionClassification,
+    PermissionPolicy,
     ToolCategory,
     ToolDefinition,
     ToolResult,
 )
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_PERMISSION_POLICIES = {
+    PermissionClassification.READ_ONLY: PermissionPolicy.AUTOMATIC,
+    PermissionClassification.REVERSIBLE: PermissionPolicy.AUTOMATIC,
+    PermissionClassification.CONSEQUENTIAL: PermissionPolicy.APPROVAL_REQUIRED,
+    PermissionClassification.DESTRUCTIVE: PermissionPolicy.APPROVAL_REQUIRED,
+}
 
 
 class ToolRegistrationError(ValueError):
@@ -67,6 +79,35 @@ class ToolRegistry:
 
     def get_names(self) -> frozenset[str]:
         return frozenset(self._definitions)
+
+    def get_permission_policy(
+        self,
+        classification: PermissionClassification,
+    ) -> PermissionPolicy:
+        if not isinstance(classification, PermissionClassification):
+            raise TypeError(
+                "Permission policy requires a PermissionClassification."
+            )
+
+        setting_name = f"FLOW_PERMISSION_POLICY_{classification.name}"
+        configured = os.environ.get(setting_name)
+        if configured is None:
+            return DEFAULT_PERMISSION_POLICIES[classification]
+
+        try:
+            return PermissionPolicy(configured.strip().lower())
+        except ValueError:
+            fallback = (
+                DEFAULT_PERMISSION_POLICIES[classification]
+                if classification == PermissionClassification.REVERSIBLE
+                else PermissionPolicy.APPROVAL_REQUIRED
+            )
+            logger.warning(
+                "Invalid value for %s; using %s.",
+                setting_name,
+                fallback.value,
+            )
+            return fallback
 
     def get_schemas(
         self,
