@@ -114,6 +114,7 @@ def test_stop_button_is_available_during_processing(
 
 
 def test_stop_ignores_old_worker_result(flow_window, monkeypatch):
+    monkeypatch.setattr(flow_window, "brain_thread", lambda *_args: None)
     flow_window.process_message("perform work")
     cancellation_context = flow_window._current_command_cancellation
     command_id = cancellation_context.command_id
